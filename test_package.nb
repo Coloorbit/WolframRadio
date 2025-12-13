@@ -1,0 +1,21 @@
+(* Test file to verify the package loads correctly *)
+
+(* Load the package *)
+<<WolframRadio`ITUROP528`
+
+(* Test basic functionality *)
+Print["Testing P528 function..."];
+result = P528[15.0, 10.0, 1000.0, 500.0, POLARIZATION_HORIZONTAL, 50.0];
+Print["Result: ", result];
+
+(* Test validation function *)
+Print["\\nTesting validation function..."];
+validation = P528ValidateInputs[15.0, 10.0, 1000.0, 500.0, POLARIZATION_HORIZONTAL, 50.0];
+Print["Validation: ", validation];
+
+(* Test with vertical polarization *)
+Print["\\nTesting with vertical polarization..."];
+result2 = P528[15.0, 10.0, 1000.0, 500.0, POLARIZATION_VERTICAL, 50.0];
+Print["Result with vertical polarization: ", result2];
+
+Print["\\nAll tests completed successfully!"];

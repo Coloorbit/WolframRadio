@@ -23,7 +23,7 @@ The package provides the main function `P528[dKM, h1Meter, h2Meter, fMHz, polari
 - `h1Meter`: Height of the low terminal (meters)
 - `h2Meter`: Height of the high terminal (meters)
 - `fMHz`: Frequency (MHz)
-- `polarization`: 0 for horizontal, 1 for vertical
+- `polarization`: POLARIZATION_HORIZONTAL for horizontal, POLARIZATION_VERTICAL for vertical
 - `timePercent`: Time percentage (1-99%)
 
 ### Example
@@ -32,7 +32,7 @@ The package provides the main function `P528[dKM, h1Meter, h2Meter, fMHz, polari
 Needs["WolframRadio`ITUROP528`"]
 
 (* Example: 15 km path, 10m and 1000m terminals, 500 MHz, horizontal polarization, 50% time *)
-result = P528[15.0, 10.0, 1000.0, 500.0, 0, 50.0]
+result = P528[15.0, 10.0, 1000.0, 500.0, POLARIZATION_HORIZONTAL, 50.0]
 ```
 
 ### Reference
