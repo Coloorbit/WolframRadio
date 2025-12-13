@@ -35,6 +35,15 @@ Needs["WolframRadio`ITUROP528`"]
 result = P528[15.0, 10.0, 1000.0, 500.0, POLARIZATION_HORIZONTAL, 50.0]
 ```
 
+### Constants
+
+- `MODE_NOT_SET = 0`
+- `MODE_LOS = 1`
+- `MODE_DIFFRACTION = 2`
+- `MODE_SCATTERING = 3`
+- `POLARIZATION_HORIZONTAL = 0`
+- `POLARIZATION_VERTICAL = 1`
+
 ### Reference
 
 This implementation follows the U.S. Reference Software Implementation of Recommendation ITU-R P.528-5, available at: https://github.com/NTIA/p528

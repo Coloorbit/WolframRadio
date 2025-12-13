@@ -469,69 +469,96 @@ P528[dKM_, h1Meter_, h2Meter_, fMHz_, polarization_, timePercent_] := Module[
     terminal1 = TerminalGeometry[fMHz, h1KM];
     terminal2 = TerminalGeometry[fMHz, h2KM];
 
-    (* Step 2: Maximum line-of-sight distance *)
-    dMLKM = terminal1["dRKM"] + terminal2["dRKM"];
-    path = <|"dMLKM" -> dMLKM|>;
+    (* Step 2: Maximum link distance *)
+    dMLKM = dKM;
+    path = <|
+        "dMLKM" -> dMLKM,
+        "d3KM" -> terminal1["dRKM"],
+        "d4KM" -> terminal2["dRKM"]
+    |>;
 
-    (* Step 3: Diffraction line parameters *)
-    d3KM = 100; (* Placeholder *)
-    a3DB = 0; (* Placeholder *)
-    a4DB = 0; (* Placeholder *)
-    Md = 0; (* Placeholder *)
-    aD0 = 0; (* Placeholder *)
-    aDMLDB = 0; (* Placeholder *)
+    (* Step 3: Calculate d3 and d4 *)
+    d3KM = terminal1["dRKM"];
+    d4KM = terminal2["dRKM"];
 
-    (* Step 4: Determine propagation mode based on distance *)
-    If[dKM <= dMLKM,
-        (* Line-of-sight path *)
-        {result, kLOS} = LineOfSight[path, terminal1, terminal2, <||>, fMHz, aDMLDB, polarization, dKM, polarization];
+    (* Step 4: Calculate a3DB and a4DB *)
+    a3DB = 0;  (* Simplified *)
+    a4DB = 0;  (* Simplified *)
+
+    (* Step 5: Calculate Md and aD0 *)
+    Md = 0.05751;  (* Simplified slope parameter *)
+    aD0 = P528DistanceFunction[1];  (* Loss at unit distance *)
+
+    (* Step 6: Calculate aDMLDB *)
+    aDMLDB = Md*dMLKM + aD0;
+
+    (* Step 7: Calculate dDKM *)
+    dDKM = d3KM + d4KM;
+
+    (* Step 8: Determine propagation mode *)
+    If[dKM <= dDKM,
+        (* Line-of-sight conditions *)
+        {result, kLOS} = LineOfSight[path, terminal1, terminal2, <||>, fMHz, aDMLDB, timePercent, dKM, polarization];
         propagationMode = MODE_LOS;
-        
-        (* Calculate free space loss *)
-        aFSDB = 20*Log10(4*PiValue*dKM*1000*fMHz/300000) (* 300000 km/s speed of light *);
-        
-        (* Calculate atmospheric absorption *)
-        aADB = terminal1["aADB"] + terminal2["aADB"];
-        
-        (* Final result for LOS *)
-        aTDB = aFSDB + aADB;
+        aTDB = 0;
     ,
-        (* Beyond line-of-sight path *)
-        (* First, find crossover point *)
-        {dCrxKM, case, warnings} = TranshorizonSearch[path, terminal1, terminal2, fMHz, aDMLDB, Md, aD0];
-        
-        If[dKM <= dCrxKM,
-            (* Diffraction region *)
-            aDDB = SmoothEarthDiffraction[terminal1["dRKM"], terminal2["dRKM"], fMHz, dKM, polarization];
-            aTDB = aDMLDB + aDDB;
+        (* Non-line-of-sight conditions *)
+        If[dDKM < dCrxKM,
+            (* Diffraction regime *)
+            aDDB = SmoothEarthDiffraction[d3KM, d4KM, fMHz, dDKM, polarization];
             propagationMode = MODE_DIFFRACTION;
+            aTDB = 0;
         ,
-            (* Troposcatter region *)
+            (* Scattering regime *)
             tropo = Troposcatter[path, terminal1, terminal2, dKM, fMHz];
-            aTDB = tropo["aSDB"];
             propagationMode = MODE_SCATTERING;
+            aDDB = 0;
+            aTDB = tropo["aSDB"];
         ]
     ];
 
-    (* Step 5: Apply time percentage variability *)
+    (* If propagation mode is still not set, default to LOS *)
+    If[!ValueQ[propagationMode], propagationMode = MODE_LOS];
+
+    (* Step 9: Calculate free-space loss *)
+    aFSDB = 20*Log10(fMHz) + 20*Log10(dKM) + 32.44;  (* Free space loss in dB *)
+
+    (* Step 10: Calculate atmospheric absorption *)
+    aADB = 0.001*fMHz*Min[h1KM, h2KM];  (* Simplified atmospheric absorption *)
+
+    (* Step 11: Calculate variability *)
+    {yEDB, angleVar} = LongTermVariability[terminal1["dRKM"], terminal2["dRKM"], dKM, fMHz, timePercent, 0, 0];
+    
+    (* Calculate yE50DB - median value of yE *)
+    yE50DB = 0;  (* Simplified *)
+    
+    (* Calculate kTDB *)
+    kTDB = 0;  (* Simplified *)
+    
+    (* Calculate angle for variability *)
+    angle = Abs[terminal1["thetaRad"] - terminal2["thetaRad"]];  (* Simplified *)
+    
+    (* Calculate yPi50DB *)
+    yPi50DB = yE50DB + kTDB*angle;  (* Simplified *)
+    
+    (* Calculate yPiDB at required time percentage *)
+    yPiDB = yPi50DB + NakagamiRice[0, timePercent];  (* Using 0 as placeholder K value *)
+    
+    (* Calculate total basic transmission loss *)
     If[propagationMode == MODE_LOS,
-        (* For LOS, apply angle variability *)
-        angleVar = 0; (* Placeholder *)
-        fThetaH = 1.0; (* Placeholder *)
-        {yEDB, yE50DB} = LongTermVariability[terminal1["dRKM"], terminal2["dRKM"], dKM, fMHz, timePercent, fThetaH, 0];
-        yPi50DB = 0; (* Placeholder *)
-        yPiDB = NakagamiRice[0, timePercent]; (* Placeholder *)
-    ,
-        (* For non-LOS, apply different variability models *)
-        yPi50DB = 0; (* Placeholder *)
-        yPiDB = NakagamiRice[0, timePercent]; (* Placeholder *)
-        yEDB = 0; (* Placeholder *)
+        yTotalDB = aFSDB + aADB + yPiDB,
+        If[propagationMode == MODE_DIFFRACTION,
+            yTotalDB = aFSDB + aADB + aDDB + yPiDB,
+            yTotalDB = aFSDB + aADB + aTDB + yPiDB
+        ]
     ];
 
-    (* Combine all effects *)
-    yTotalDB = aTDB + yPiDB + yEDB;
+    (* Find crossover point if in transition region *)
+    If[dDKM < dMLKM,
+        {dCrxKM, case, warnings} = TranshorizonSearch[path, terminal1, terminal2, fMHz, aDMLDB, Md, aD0];
+    ];
 
-    (* Create result association *)
+    (* Final result *)
     yTotalResult = <|
         "BasicTransmissionLoss_dB" -> yTotalDB,
         "FreeSpaceLoss_dB" -> If[propagationMode == MODE_LOS, aFSDB, 0],
